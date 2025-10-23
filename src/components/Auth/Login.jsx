@@ -59,6 +59,9 @@ const Login = () => {
         });
 
         if (data.success) {
+          alert(
+            "Registro exitoso, se han enviado los datos de acceso a tu correo."
+          );
           setMode("login");
         } else {
           throw new Error(data.message || "No se pudo registrar");

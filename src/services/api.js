@@ -49,38 +49,48 @@ export const apiService = {
     }
   },
 
-  async verifyToken(token) {
+  async register({ nit, email, password }) {
     try {
-      const response = await fetch(`${API_BASE_URL}/verify_token.php`, {
+      const response = await fetch(`${API_BASE_URL}/register.php`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
         },
+        body: JSON.stringify({ nit, email, password }),
       });
 
-      const responseText = await response.text();
+      const text = await response.text();
+      if (!text.trim()) throw new Error("El servidor no devolvió respuesta");
+      const data = JSON.parse(text);
 
-      if (!responseText || responseText.trim() === "") {
-        throw new Error("El servidor devolvió una respuesta vacía");
-      }
-
-      let data;
-      try {
-        data = JSON.parse(responseText);
-      } catch (e) {
-        throw new Error(
-          `El servidor no devolvió una respuesta JSON válida. Código: ${response.status}`
-        );
-      }
-
-      if (!response.ok) {
-        throw new Error(data.message || "Token inválido");
-      }
-
+      if (!response.ok) throw new Error(data.message || "Error al registrar");
       return data;
-    } catch (error) {
-      throw error;
+    } catch (err) {
+      throw err;
+    }
+  },
+
+  async forgotPassword({ nit }) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/forgot_password.php`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ nit }),
+      });
+
+      const text = await response.text();
+      if (!text.trim()) throw new Error("El servidor no devolvió respuesta");
+      const data = JSON.parse(text);
+
+      if (!response.ok)
+        throw new Error(data.message || "Error al enviar recuperación");
+      return data;
+    } catch (err) {
+      throw err;
     }
   },
 
@@ -120,325 +130,534 @@ export const apiService = {
     }
   },
 
-  async getMenu() {
-    const params = new URLSearchParams();
-    const response = await fetch(`${API_BASE_URL}/menu/get_menu.php?${params}`);
-    const json = await response.json();
-    if (!json.success) throw new Error(json.message || "Error obteniendo menú");
-    return json.data;
-  },
-
-  async getSedes() {
-    const response = await fetch(`${API_BASE_URL}/sedes/get_sedes.php`);
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo sedes");
-    return json.data;
-  },
-
-  async createSede(payload) {
-    const response = await fetch(`${API_BASE_URL}/sedes/create_sede.php`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await response.json();
-    if (!json.success) throw new Error(json.message || "Error creando la sede");
-    return json.data;
-  },
-
-  async updateSede(id, payload) {
-    const response = await fetch(`${API_BASE_URL}/sedes/update_sede.php`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-      },
-      body: JSON.stringify({ ...payload, id }),
-    });
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error actualizando la sede");
-    return json.data;
-  },
-
-  async deleteSede(id) {
-    const response = await fetch(`${API_BASE_URL}/sedes/delete_sede.php`, {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-      },
-      body: JSON.stringify({ id }),
-    });
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error borrando la sede");
-    return json.data;
-  },
-
-  async getUsuarios(pagina = 1, porPagina = 10) {
-    const token = localStorage.getItem("authToken");
-    if (!token) {
-      throw new Error("No hay token de autenticación");
-    }
-
-    const response = await fetch(
-      `${API_BASE_URL}/usuarios/get_usuarios.php?pagina=${pagina}&por_pagina=${porPagina}`,
-      {
+  async verifyToken(token) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/verify_token.php`, {
+        method: "POST",
         headers: {
+          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
+      });
+
+      const responseText = await response.text();
+
+      if (!responseText || responseText.trim() === "") {
+        throw new Error("El servidor devolvió una respuesta vacía");
+      }
+
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (e) {
+        throw new Error(
+          `El servidor no devolvió una respuesta JSON válida. Código: ${response.status}`
+        );
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Token inválido");
+      }
+
+      return data;
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  async validateAccess(data) {
+    const response = await fetch(
+      `${API_BASE_URL}/middlewares/validate_access.php`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+        },
+        body: JSON.stringify(data),
       }
     );
 
-    if (response.status === 403) {
-      throw new Error("No tiene permisos para realizar esta acción");
+    if (!response.ok) {
+      throw new Error(`Error HTTP: ${response.status}`);
     }
+
+    return await response.json();
+  },
+
+  async getUserMenu(empresa) {
+    const response = await fetch(`${API_BASE_URL}/menu/get_user_menu.php`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+      },
+      body: JSON.stringify({ empresa }),
+    });
 
     const json = await response.json();
     if (!json.success)
-      throw new Error(json.message || "Error obteniendo usuarios");
-    return json;
+      throw new Error(json.message || "Error obteniendo los menus");
+    return json.data;
   },
 
-  async getUsuario(id) {
-    const response = await fetch(`${API_BASE_URL}/usuarios/get_user.php`, {
+  async getUsuario(nit) {
+    const response = await fetch(`${API_BASE_URL}/usuarios/get_usuario.php`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+      },
+      body: JSON.stringify({ nit }),
     });
+
     const json = await response.json();
     if (!json.success)
       throw new Error(json.message || "Error obteniendo usuario");
     return json.data;
   },
 
-  async createUsuario(payload) {
-    const response = await fetch(`${API_BASE_URL}/usuarios/create_user.php`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await response.json();
-    if (!json.success) throw new Error(json.message || "Error creando usuario");
-    return json.data;
-  },
-
-  async updateUsuario(id, payload) {
+  async updateUsuario(nit, payload) {
     const response = await fetch(`${API_BASE_URL}/usuarios/update_user.php`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${localStorage.getItem("authToken")}`,
       },
-      body: JSON.stringify({ ...payload, id }),
+      body: JSON.stringify({ ...payload, nit }),
     });
     const json = await response.json();
     if (!json.success)
       throw new Error(json.message || "Error actualizando usuario");
-    return json.data;
-  },
-
-  async deleteUsuario(id) {
-    const response = await fetch(`${API_BASE_URL}/usuarios/delete_user.php`, {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-      },
-      body: JSON.stringify({ id }),
-    });
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error eliminando usuario");
-    return json.data;
-  },
-
-  async getEmpresas(pagina = 1, porPagina = 10) {
-    const token = localStorage.getItem("authToken");
-    if (!token) {
-      throw new Error("No hay token de autenticación");
-    }
-
-    const response = await fetch(
-      `${API_BASE_URL}/empresas/get_empresas.php?pagina=${pagina}&por_pagina=${porPagina}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    if (response.status === 403) {
-      throw new Error("No tiene permisos para realizar esta acción");
-    }
-
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo empresas");
     return json;
   },
 
-  async getEmpresa(id) {
-    const token = localStorage.getItem("authToken");
-    if (!token) {
-      throw new Error("No hay token de autenticación");
-    }
-
+  async getSolicitudesActualizacionCostos(nit) {
     const response = await fetch(
-      `${API_BASE_URL}/empresas/get_empresa.php?id=${id}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo empresa");
-    return json.data;
-  },
-
-  async createEmpresa(payload) {
-    const response = await fetch(
-      `${API_BASE_URL}/empresas/create_empresa.php`,
+      `${API_BASE_URL}/formularios/actualizacion_costos/get_solicitudes.php`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${localStorage.getItem("authToken")}`,
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ nit }),
       }
     );
     const json = await response.json();
-    if (!json.success) throw new Error(json.message || "Error creando empresa");
+    if (!json.success)
+      throw new Error(json.message || "Error obteniendo las solicitudes");
     return json.data;
   },
 
-  async updateEmpresa(id, payload) {
+  async getItemsProveedor(nit) {
     const response = await fetch(
-      `${API_BASE_URL}/empresas/update_empresa.php`,
+      `${API_BASE_URL}/formularios/actualizacion_costos/get_items_proveedor.php`,
       {
-        method: "PUT",
+        method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${localStorage.getItem("authToken")}`,
         },
-        body: JSON.stringify({ ...payload, id }),
+        body: JSON.stringify({ nit }),
+      }
+    );
+    const json = await response.json();
+    if (!json.success)
+      throw new Error(json.message || "Error obteniendo las solicitudes");
+    return json;
+  },
+
+  async createSolicitudActualizacionCostos({
+    nit,
+    fecha_inicio,
+    id_comprador,
+    items,
+  }) {
+    const response = await fetch(
+      `${API_BASE_URL}/formularios/actualizacion_costos/create_solicitud.php`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+        },
+        body: JSON.stringify({ nit, fecha_inicio, id_comprador, items }),
+      }
+    );
+    const json = await response.json();
+    if (!json.success)
+      throw new Error(json.message || "Error obteniendo las solicitudes");
+    return json;
+  },
+
+  async getTrazabilidadSolicitudesActualizacionCostos(id_solicitud) {
+    const response = await fetch(
+      `${API_BASE_URL}/formularios/actualizacion_costos/get_trazabilidad.php`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+        },
+        body: JSON.stringify({ id_solicitud }),
       }
     );
     const json = await response.json();
     if (!json.success)
       throw new Error(
-        json.message || "Error <actualiza></actualiza>ndo empresa"
+        json.message || "Error obteniendo la trazabilidad de la solicitud"
       );
-    return json.data;
-  },
-
-  async deleteEmpresa(id) {
-    const response = await fetch(
-      `${API_BASE_URL}/empresas/delete_empresa.php`,
-      {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-        },
-        body: JSON.stringify({ id }),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error eliminando empresa");
-    return json.data;
-  },
-
-  async getEmpleados(pagina = 1, porPagina = 10) {
-    const token = localStorage.getItem("authToken");
-    if (!token) {
-      throw new Error("No hay token de autenticación");
-    }
-
-    const response = await fetch(
-      `${API_BASE_URL}/empleados/get_empleados.php?pagina=${pagina}&por_pagina=${porPagina}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    if (response.status === 403) {
-      throw new Error("No tiene permisos para realizar esta acción");
-    }
-
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo empleados");
     return json;
   },
 
-  async getEmpleado(id) {
-    const response = await fetch(`${API_BASE_URL}/empleados/get_empleado.php`, {
+  async getDetalleSolicitudesActualizacionCostos(id_solicitud) {
+    const response = await fetch(
+      `${API_BASE_URL}/formularios/actualizacion_costos/get_detalle_solicitud.php`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+        },
+        body: JSON.stringify({ id_solicitud }),
+      }
+    );
+    const json = await response.json();
+    if (!json.success)
+      throw new Error(
+        json.message || "Error obteniendo los detalles de la solicitud"
+      );
+    return json;
+  },
+
+  async getComprobantesCe(nit, empresa) {
+    const endpoint =
+      empresa !== "abastecemos"
+        ? "get_comprobantes_ce_tb.php"
+        : "get_comprobantes_ce_ab.php";
+
+    const response = await fetch(`${API_BASE_URL}/comprobantes/${endpoint}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+      },
+      body: JSON.stringify({ nit }),
     });
+
+    if (!response.ok) {
+      throw new Error(`Error HTTP ${response.status}`);
+    }
+
     const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo empleado");
-    return json.data;
+
+    return json;
   },
 
-  async createEmpleado(payload) {
+  async generateComprobanteCe(comprobante, empresa) {
+    const endpoint =
+      empresa !== "abastecemos"
+        ? "generate_comprobante_ce_tb.php"
+        : "generate_comprobante_ce_ab.php";
+
+    const response = await fetch(`${API_BASE_URL}/comprobantes/${endpoint}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+      },
+      body: JSON.stringify({ comprobante }),
+    });
+
+    if (!response.ok) {
+      throw new Error("Error generando el comprobante");
+    }
+
+    const blob = await response.blob();
+    return blob;
+  },
+
+  async getNotas(nit, empresa, prefijo) {
+    let endpoint = "";
+
+    if (empresa !== "abastecemos") {
+      // Empresa TobarSánchez
+      if (prefijo.toLowerCase() === "np") {
+        endpoint = "get_notas_np_tb.php";
+      } else if (prefijo.toLowerCase() === "cr") {
+        endpoint = "get_notas_cr_tb.php";
+      } else {
+        throw new Error(`Prefijo no soportado: ${prefijo}`);
+      }
+    } else {
+      // Empresa Abastecemos
+      if (prefijo.toLowerCase() === "np") {
+        endpoint = "get_notas_np_ab.php";
+      } else if (prefijo.toLowerCase() === "ni") {
+        endpoint = "get_notas_ni_ab.php";
+      } else if (prefijo.toLowerCase() === "cr") {
+        endpoint = "get_notas_cr_ab.php";
+      } else if (prefijo.toLowerCase() === "ng") {
+        endpoint = "get_notas_ng_ab.php";
+      } else {
+        throw new Error(`Prefijo no soportado: ${prefijo}`);
+      }
+    }
+
+    const response = await fetch(`${API_BASE_URL}/notas/${endpoint}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+      },
+      body: JSON.stringify({ nit }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Error HTTP ${response.status}`);
+    }
+
+    const json = await response.json();
+
+    return json;
+  },
+
+  async generateNota(nota, empresa, prefijo) {
+    let endpoint = "";
+
+    if (empresa !== "abastecemos") {
+      // Empresa Tobar Sánchez
+      if (prefijo.toLowerCase() === "np") {
+        endpoint = "generate_nota_np_tb.php";
+      } else if (prefijo.toLowerCase() === "cr") {
+        endpoint = "generate_nota_cr_tb.php";
+      } else {
+        throw new Error(`Prefijo no soportado: ${prefijo}`);
+      }
+    } else {
+      // Empresa Abastecemos
+      if (prefijo.toLowerCase() === "np") {
+        endpoint = "generate_nota_np_ab.php";
+      } else if (prefijo.toLowerCase() === "ni") {
+        endpoint = "generate_nota_ni_ab.php";
+      } else if (prefijo.toLowerCase() === "cr") {
+        endpoint = "generate_nota_cr_ab.php";
+      } else if (prefijo.toLowerCase() === "ng") {
+        endpoint = "generate_nota_ng_ab.php";
+      } else {
+        throw new Error(`Prefijo no soportado: ${prefijo}`);
+      }
+    }
+
+    const response = await fetch(`${API_BASE_URL}/notas/${endpoint}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+      },
+      body: JSON.stringify({ nota }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Error generando la nota (${response.status})`);
+    }
+
+    const blob = await response.blob();
+    return blob;
+  },
+
+  async generateRetencion(nit, empresa, tipo) {
+    let endpoint = "";
+
+    if (empresa !== "abastecemos") {
+    } else {
+      // Empresa Abastecemos
+      if (tipo.toLowerCase() === "retefuente") {
+        endpoint = "generate_retefuente_ab.php";
+      } else if (tipo.toLowerCase() === "reteica_yumbo") {
+        endpoint = "generate_reteIca_yumbo_ab.php";
+      } else if (tipo.toLowerCase() === "reteica_palmira") {
+        endpoint = "generate_reteIca_palmira_ab.php";
+      } else if (tipo.toLowerCase() === "reteiva") {
+        endpoint = "generate_reteIva_ab.php";
+      } else {
+        throw new Error(`Tipo no soportado: ${tipo}`);
+      }
+    }
+
+    const response = await fetch(`${API_BASE_URL}/retenciones/${endpoint}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+      },
+      body: JSON.stringify({ nit }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Error generando la retefuente (${response.status})`);
+    }
+
+    const blob = await response.blob();
+    return blob;
+  },
+
+  async getFechasRetenciones(nit, empresa, tipo) {
+    let endpoint = "";
+
+    if (empresa !== "abastecemos") {
+    } else {
+      // Empresa Abastecemos
+      if (tipo.toLowerCase() === "retefuente") {
+        endpoint = "get_fecha_retefuente_ab.php";
+      } else if (tipo.toLowerCase() === "reteica_yumbo") {
+        endpoint = "get_fecha_reteica_yumbo_ab.php";
+      } else if (tipo.toLowerCase() === "reteica_palmira") {
+        endpoint = "get_fecha_reteica_palmira_ab.php";
+      } else if (tipo.toLowerCase() === "reteiva") {
+        endpoint = "get_fecha_reteiva_ab.php";
+      } else {
+        throw new Error(`Prefijo no soportado: ${tipo}`);
+      }
+    }
+
+    const response = await fetch(`${API_BASE_URL}/retenciones/${endpoint}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+      },
+      body: JSON.stringify({ nit }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Error HTTP ${response.status}`);
+    }
+
+    const json = await response.json();
+
+    return json;
+  },
+
+  async getSolicitudesCodificacionProductos(search, estado, page, nit) {
     const response = await fetch(
-      `${API_BASE_URL}/empleados/create_empleado.php`,
+      `${API_BASE_URL}/formularios/codificacion_productos/get_solicitudes.php`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${localStorage.getItem("authToken")}`,
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ search, estado, page, nit }),
       }
     );
     const json = await response.json();
     if (!json.success)
-      throw new Error(json.message || "Error creando empleado");
-    return json.data;
+      throw new Error(json.message || "Error obteniendo las solicitudes");
+    return json;
   },
 
-  async updateEmpleado(id, payload) {
+  async getSolicitudCodificacionProductos(id, nit) {
     const response = await fetch(
-      `${API_BASE_URL}/empleados/update_empleado.php`,
+      `${API_BASE_URL}/formularios/codificacion_productos/get_solicitud.php`,
       {
-        method: "PUT",
+        method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${localStorage.getItem("authToken")}`,
         },
-        body: JSON.stringify({ ...payload, id }),
+        body: JSON.stringify({ id, nit }),
       }
     );
     const json = await response.json();
     if (!json.success)
-      throw new Error(json.message || "Error actualizando empleado");
-    return json.data;
+      throw new Error(
+        json.message || "Error obteniendo los detalles de la solicitud"
+      );
+    return json;
   },
 
-  async deleteEmpleado(id) {
+  async uploadImage(formDataImage) {
     const response = await fetch(
-      `${API_BASE_URL}/empleados/delete_empleado.php`,
+      `${API_BASE_URL}/formularios/codificacion_productos/upload_image.php`,
       {
-        method: "DELETE",
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+        },
+        body: formDataImage,
+      }
+    );
+    const json = await response.json();
+    if (!json.success)
+      throw new Error(json.message || "Error subiendo la imagen");
+    return json;
+  },
+
+  async uploadFile(formDataFile) {
+    const response = await fetch(
+      `${API_BASE_URL}/formularios/codificacion_productos/upload_file.php`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+        },
+        body: formDataFile,
+      }
+    );
+    const json = await response.json();
+    if (!json.success)
+      throw new Error(json.message || "Error subiendo el archivo");
+    return json;
+  },
+
+  // En tu archivo de servicios API
+  async deleteUploads(files) {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/formularios/codificacion_productos/delete_upload.php`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+          },
+          body: JSON.stringify({ files }),
+        }
+      );
+
+      const result = await response.json();
+      return result;
+    } catch (error) {
+      console.error("Error eliminando archivos:", error);
+      return { success: false, error: error.message };
+    }
+  },
+
+  async createSolicitudCodificacionProductos(dataToSend) {
+    const response = await fetch(
+      `${API_BASE_URL}/formularios/codificacion_productos/create_solicitud.php`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+        },
+        body: JSON.stringify(dataToSend),
+      }
+    );
+    const json = await response.json();
+    if (!json.success)
+      throw new Error(json.message || "Error obteniendo las solicitudes");
+    return json;
+  },
+
+  async getTrazabilidadCodificacionProducto(id) {
+    const response = await fetch(
+      `${API_BASE_URL}/formularios/codificacion_productos/get_trazabilidad.php`,
+      {
+        method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${localStorage.getItem("authToken")}`,
@@ -446,243 +665,30 @@ export const apiService = {
         body: JSON.stringify({ id }),
       }
     );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error eliminando empleado");
-    return json.data;
-  },
-  async getRoles() {
-    const response = await fetch(`${API_BASE_URL}/roles/get_roles.php`);
-    const json = await response.json();
 
+    const json = await response.json();
     if (!json.success)
-      throw new Error(json.message || "Error obteniendo roles");
-    return json.data;
+      throw new Error(json.message || "Error obteniendo trazabilidad");
+    return json.trazabilidad;
   },
 
-  async getCargos() {
-    const response = await fetch(`${API_BASE_URL}/cargos/get_cargos.php`);
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo cargos");
-    return json.data;
-  },
+  updateSolicitudCodificacionProductos: async (data) => {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/formularios/codificacion_productos/update_solicitud.php`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+        }
+      );
 
-  async getClasificaciones() {
-    const response = await fetch(
-      `${API_BASE_URL}/clasificaciones/get_clasificaciones.php`
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo clasificaciones");
-    return json.data;
-  },
-
-  async getClasificacion(id) {
-    const response = await fetch(
-      `${API_BASE_URL}/clasificaciones/get_clasificacion.php`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo clasificación");
-    return json.data;
-  },
-
-  async createClasificacion(payload) {
-    const response = await fetch(
-      `${API_BASE_URL}/clasificaciones/create_clasificacion.php`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-        },
-        body: JSON.stringify(payload),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error creando clasificación");
-    return json.data;
-  },
-
-  async updateClasificacion(id, payload) {
-    const response = await fetch(
-      `${API_BASE_URL}/clasificaciones/update_clasificacion.php`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-        },
-        body: JSON.stringify({ ...payload, id }),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error actualizando clasificación");
-    return json.data;
-  },
-
-  async deleteClasificacion(id) {
-    const response = await fetch(
-      `${API_BASE_URL}/clasificaciones/delete_clasificacion.php`,
-      {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-        },
-        body: JSON.stringify({ id }),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error eliminando clasificación");
-    return json.data;
-  },
-
-  async getTiposReporte() {
-    const response = await fetch(
-      `${API_BASE_URL}/tipos_reporte/get_tipos_reporte.php`
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo tipos de reporte");
-    return json.data;
-  },
-
-  async getTipoReporte(id) {
-    const response = await fetch(
-      `${API_BASE_URL}/tipos_reporte/get_tipo_reporte.php`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo tipo de reporte");
-    return json.data;
-  },
-
-  async createTipoReporte(payload) {
-    const response = await fetch(
-      `${API_BASE_URL}/tipos_reporte/create_tipo_reporte.php`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-        },
-        body: JSON.stringify(payload),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error creando tipo de reporte");
-    return json.data;
-  },
-
-  async updateTipoReporte(id, payload) {
-    const response = await fetch(
-      `${API_BASE_URL}/tipos_reporte/update_tipo_reporte.php`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-        },
-        body: JSON.stringify({ ...payload, id }),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error actualizando tipo de reporte");
-    return json.data;
-  },
-
-  async deleteTipoReporte(id) {
-    const response = await fetch(
-      `${API_BASE_URL}/tipos_reporte/delete_tipo_reporte.php`,
-      {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-        },
-        body: JSON.stringify({ id }),
-      }
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error eliminando tipo de reporte");
-    return json.data;
-  },
-
-  async getSiniestros(filtros = {}) {
-    const params = new URLSearchParams();
-    if (filtros.sede) params.append("sede", filtros.sede);
-    if (filtros.fechaInicio) params.append("fecha_inicio", filtros.fechaInicio);
-    if (filtros.fechaFin) params.append("fecha_fin", filtros.fechaFin);
-
-    const response = await fetch(
-      `${API_BASE_URL}/siniestros/get_siniestros.php?${params}`
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo siniestros");
-    return json.data;
-  },
-
-  async getPositivos(filtros = {}) {
-    const params = new URLSearchParams();
-    if (filtros.sede) params.append("sede", filtros.sede);
-    if (filtros.fechaInicio) params.append("fecha_inicio", filtros.fechaInicio);
-    if (filtros.fechaFin) params.append("fecha_fin", filtros.fechaFin);
-
-    const response = await fetch(
-      `${API_BASE_URL}/positivos/get_positivos.php?${params}`
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo positivos");
-    return json.data;
-  },
-
-  async getCriteriosGestion(filtros = {}) {
-    const params = new URLSearchParams();
-    if (filtros.sede) params.append("sede", filtros.sede);
-    if (filtros.fechaInicio) params.append("fecha_inicio", filtros.fechaInicio);
-    if (filtros.fechaFin) params.append("fecha_fin", filtros.fechaFin);
-
-    const response = await fetch(
-      `${API_BASE_URL}/criterios_gestion/get_criterios_gestion.php?${params}`
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo criterios de gestion");
-    return json.data;
-  },
-
-  async getOtrosCriterios(filtros = {}) {
-    const params = new URLSearchParams();
-    if (filtros.sede) params.append("sede", filtros.sede);
-    if (filtros.fechaInicio) params.append("fecha_inicio", filtros.fechaInicio);
-    if (filtros.fechaFin) params.append("fecha_fin", filtros.fechaFin);
-
-    const response = await fetch(
-      `${API_BASE_URL}/otros_criterios/get_otros_criterios.php?${params}`
-    );
-    const json = await response.json();
-    if (!json.success)
-      throw new Error(json.message || "Error obteniendo otros criterios");
-    return json.data;
+      const result = await response.json();
+      return result;
+    } catch (error) {
+      throw new Error("Error al actualizar la solicitud: " + error.message);
+    }
   },
 };
